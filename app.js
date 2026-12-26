@@ -141,11 +141,16 @@ function add(role, text) {
 
 function render() {
   chat.innerHTML = '';
-  if (!active) chat.innerHTML = '<p class="empty">Bugün ne yapalım?</p>';
+  if (!active) {
+    chat.innerHTML = '<p class="empty"></p>';
+    let who = '';
+    try { who = localStorage.getItem('lodos-name') || ''; } catch {}
+    chat.firstChild.textContent = who ? `Bugün ne yapalım, ${who}?` : 'Bugün ne yapalım?';
+  }
   else active.messages.forEach(m => add(m.role, m.content));
   drawList();
   const p = window.projectName?.();
-  document.querySelector('header strong').textContent = p ? 'Lodos / ' + p : 'Lodos';
+  document.querySelector('header strong').textContent = p ? 'Lodos 77 / ' + p : 'Lodos 77';
 }
 
 // Sunucu yok: Groq'a doğrudan tarayıcıdan bağlanılır. Anahtar anahtar.js dosyasından okunur.
@@ -299,7 +304,8 @@ render();
 // Kar: yağar, giriş kutusunda birikir, fareyle kartopu yapılıp atılır
 // Mevsim tarihten bulunur. Denemek için adrese ?mevsim=bahar, yaz, guz ya da kis ekleyin.
 const seasonNow = () => ['kis', 'kis', 'bahar', 'bahar', 'bahar', 'yaz', 'yaz', 'yaz', 'guz', 'guz', 'guz', 'kis'][new Date().getMonth()];
-const forced = new URLSearchParams(location.search).get('mevsim');
+let forced = new URLSearchParams(location.search).get('mevsim');
+try { forced = forced || localStorage.getItem('lodos-season'); } catch {}
 const season = forced || seasonNow();
 const startSeason = seasonNow();
 setInterval(() => { if (!forced && seasonNow() !== startSeason) location.reload(); }, 3600000);
@@ -817,6 +823,36 @@ body.noeff canvas{display:none}
         } })));
     }
   ];
+
+  // Ayarlar
+  const read = key => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
+  const write = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+  const applySize = () => document.body.style.fontSize = read('lodos-size') || '16px';
+  applySize();
+  const choice = (label, key, options, after) => {
+    const select = el('select', { onchange: () => { write(key, select.value); after(); } },
+      ...options.map(([value, text]) => el('option', { value, textContent: text })));
+    select.value = read(key) || options[0][0];
+    select.style.cssText = 'display:block;margin:4px 0 16px;padding:8px;font:inherit;border-radius:8px';
+    return el('label', {}, label, select);
+  };
+  pages.push(function settingsPage(box) {
+    const name = el('input', { value: read('lodos-name'), placeholder: 'Adın', oninput: () => write('lodos-name', name.value.trim()) });
+    box.append(el('h1', { textContent: 'Ayarlar' }), el('label', {}, 'Sana nasıl sesleneyim?', name),
+      choice('Mevsim', 'lodos-season', [['', 'Otomatik (tarihe göre)'], ['bahar', 'İlkbahar'], ['yaz', 'Yaz'], ['guz', 'Sonbahar'], ['kis', 'Kış']], () => location.reload()),
+      choice('Yazı boyutu', 'lodos-size', [['16px', 'Normal'], ['14px', 'Küçük'], ['19px', 'Büyük']], applySize),
+      el('button', { textContent: 'Sohbetleri yedekle', onclick: () => download('lodos-sohbetler.json', JSON.stringify(chats, null, 2)) }),
+      el('button', { textContent: 'Tüm sohbetleri sil', onclick: e => {
+        if (e.target.textContent !== 'Emin misin?') return void (e.target.textContent = 'Emin misin?');
+        chats = [];
+        save();
+        open(null);
+      } }),
+      el('img', { src: 'logo-tam.png', alt: 'Lodos 77', style: 'display:block;max-width:100%;width:360px;margin-top:24px;border-radius:12px' }));
+  });
+  const settings = el('button', { id: 'settings', type: 'button', textContent: '⚙ Ayarlar', onclick: () => show(5) });
+  settings.style.cssText = 'margin-top:auto;position:sticky;bottom:-12px;background:var(--surface);border-top:1px solid var(--user);border-radius:0';
+  document.querySelector('aside').append(settings);
 
   function show(i) {
     document.getElementById('panel')?.remove();
